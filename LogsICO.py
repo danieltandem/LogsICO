@@ -453,6 +453,26 @@ class LogsICOViewer(QMainWindow):
         self.clear_btn.setText(self.texts[self.language]["clear"])
         self.search_box.setPlaceholderText(self.texts[self.language]["search"])
         
+        # Actualizar menús
+        menubar = self.menuBar()
+        
+        # Actualizar menú Archivo
+        file_menu = menubar.actions()[0].menu()
+        file_menu.setTitle("📁 " + self.texts[self.language]["file_menu"])
+        file_actions = file_menu.actions()
+        file_actions[0].setText("💾 " + self.texts[self.language]["save"])
+        file_actions[2].setText("🚪 " + self.texts[self.language]["exit"])
+        
+        # Actualizar menú Idioma
+        lang_menu = menubar.actions()[1].menu()
+        lang_menu.setTitle("🌐 " + self.texts[self.language]["language_menu"])
+        
+        # Actualizar menú Ayuda
+        help_menu = menubar.actions()[2].menu()
+        help_menu.setTitle("❓ " + self.texts[self.language]["help_menu"])
+        help_actions = help_menu.actions()
+        help_actions[0].setText("ℹ️ " + self.texts[self.language]["about"])
+        
         self.update_status()
     
     def update_status(self):
@@ -637,22 +657,35 @@ class LogsICOViewer(QMainWindow):
                     return f"❌ Error al leer logs del sistema:\n{result.stderr}"
             
             elif system == "Linux":
-                # Intentar diferentes fuentes de logs en Linux
                 logs = []
+                
+                # Intentar con journalctl primero (sistemas modernos)
+                try:
+                    result = subprocess.run(
+                        ["journalctl", "--no-pager", "-n", "50", "--priority", "0..5"],
+                        capture_output=True, text=True, timeout=10
+                    )
+                    if result.returncode == 0 and result.stdout.strip():
+                        return f"📊 LOGS DEL SISTEMA LINUX (journalctl) - {platform.node()}\n" + "="*100 + "\n" + result.stdout
+                except:
+                    pass
+                
+                # Fuentes de logs tradicionales
                 log_sources = [
                     ("/var/log/syslog", "syslog"),
                     ("/var/log/messages", "messages"), 
-                    ("/var/log/kern.log", "kernel")
+                                        ("/var/log/kern.log", "kernel"),
+                    ("/var/log/dmesg", "dmesg")
                 ]
                 
                 for log_path, log_name in log_sources:
                     if os.path.exists(log_path):
                         try:
                             result = subprocess.run(
-                                ["tail", "-50", log_path],
-                                capture_output=True, text=True, timeout=10
+                                ["tail", "-30", log_path],
+                                capture_output=True, text=True, timeout=5
                             )
-                            if result.returncode == 0:
+                            if result.returncode == 0 and result.stdout.strip():
                                 logs.append(f"--- {log_name.upper()} ---\n{result.stdout}")
                         except:
                             continue
@@ -660,9 +693,9 @@ class LogsICOViewer(QMainWindow):
                 if logs:
                     return f"📊 LOGS DEL SISTEMA LINUX - {platform.node()}\n" + "="*100 + "\n" + "\n".join(logs)
                 else:
-                    return "❌ No se pudieron leer los logs del sistema Linux"
+                    return "❌ No se pudieron leer los logs del sistema Linux\n\nSugerencias:\n- Ejecute con sudo para más acceso\n- Verifique que los archivos de log existan"
             
-            elif system == "Darwin":  # macOS
+            elif system == "Darwin":
                 result = subprocess.run(
                     ["log", "show", "--predicate", 'subsystem == "com.apple.system"', 
                      "--style", "syslog", "--last", "1h"],
@@ -700,14 +733,14 @@ class LogsICOViewer(QMainWindow):
                     ["journalctl", "--no-pager", "-n", "50", "--priority", "3..7"],
                     capture_output=True, text=True, timeout=15
                 )
-                if result.returncode == 0:
+                if result.returncode == 0 and result.stdout.strip():
                     return f"📱 LOGS DE APLICACIÓN LINUX - {platform.node()}\n" + "="*100 + "\n" + result.stdout
                 else:
                     # Fallback a logs tradicionales
                     app_logs = []
                     if os.path.exists("/var/log/auth.log"):
                         result = subprocess.run(["tail", "-30", "/var/log/auth.log"], capture_output=True, text=True)
-                        if result.returncode == 0:
+                        if result.returncode == 0 and result.stdout.strip():
                             app_logs.append(f"--- AUTH LOG ---\n{result.stdout}")
                     
                     return f"📱 LOGS DE APLICACIÓN LINUX\n" + "="*100 + "\n" + "\n".join(app_logs) if app_logs else "No hay logs de aplicación disponibles"
@@ -753,25 +786,54 @@ class LogsICOViewer(QMainWindow):
             
             elif system == "Linux":
                 security_logs = []
-                # Logs de autenticación
-                if os.path.exists("/var/log/auth.log"):
-                    result = subprocess.run(["tail", "-30", "/var/log/auth.log"], capture_output=True, text=True)
-                    if result.returncode == 0:
-                        security_logs.append(f"--- AUTHENTICATION LOG ---\n{result.stdout}")
+                
+                # Logs de autenticación (principal fuente de seguridad)
+                auth_sources = [
+                    "/var/log/auth.log",
+                    "/var/log/secure", 
+                    "/var/log/faillog"
+                ]
+                
+                for auth_file in auth_sources:
+                    if os.path.exists(auth_file):
+                        try:
+                            result = subprocess.run(
+                                ["tail", "-40", auth_file], 
+                                capture_output=True, text=True, timeout=5
+                            )
+                            if result.returncode == 0 and result.stdout.strip():
+                                file_name = os.path.basename(auth_file)
+                                security_logs.append(f"--- {file_name.upper()} ---\n{result.stdout}")
+                        except:
+                            continue
                 
                 # Logs de fail2ban si existe
                 if os.path.exists("/var/log/fail2ban.log"):
-                    result = subprocess.run(["tail", "-20", "/var/log/fail2ban.log"], capture_output=True, text=True)
-                    if result.returncode == 0:
-                        security_logs.append(f"--- FAIL2BAN LOG ---\n{result.stdout}")
+                    try:
+                        result = subprocess.run(
+                            ["tail", "-20", "/var/log/fail2ban.log"], 
+                            capture_output=True, text=True, timeout=5
+                        )
+                        if result.returncode == 0 and result.stdout.strip():
+                            security_logs.append(f"--- FAIL2BAN ---\n{result.stdout}")
+                    except:
+                        pass
                 
-                # Logs de seguridad del sistema
-                if os.path.exists("/var/log/secure"):
-                    result = subprocess.run(["tail", "-30", "/var/log/secure"], capture_output=True, text=True)
-                    if result.returncode == 0:
-                        security_logs.append(f"--- SECURITY LOG ---\n{result.stdout}")
+                # Intentar con journalctl para logs de seguridad
+                try:
+                    result = subprocess.run(
+                        ["journalctl", "--no-pager", "-n", "30", "_TRANSPORT=audit"],
+                        capture_output=True, text=True, timeout=10
+                    )
+                    if result.returncode == 0 and result.stdout.strip():
+                        security_logs.append(f"--- AUDIT LOGS (journalctl) ---\n{result.stdout}")
+                except:
+                    pass
                 
-                return f"🔒 LOGS DE SEGURIDAD LINUX\n" + "="*100 + "\n" + "\n".join(security_logs) if security_logs else "No hay logs de seguridad disponibles"
+                if security_logs:
+                    return f"🔒 LOGS DE SEGURIDAD LINUX\n" + "="*100 + "\n" + "\n".join(security_logs)
+                else:
+                    return "ℹ️ No se encontraron logs de seguridad específicos\n\nSugerencias:\n- Ejecute con sudo para acceso completo\n- Los logs pueden estar en /var/log/auth.log o /var/log/secure"
             
             elif system == "Darwin":
                 result = subprocess.run(
@@ -789,6 +851,22 @@ class LogsICOViewer(QMainWindow):
                 
         except Exception as e:
             return f"⚠️ Error al obtener logs de seguridad: {str(e)}"
+    
+    def filter_logs(self):
+        search_text = self.search_box.text().lower()
+        
+        if not search_text:
+            # Si no hay texto de búsqueda, mostrar logs originales
+            if self.current_logs:
+                self.log_display.setPlainText(self.current_logs)
+            return
+        
+        # Filtrar líneas que contengan el texto de búsqueda
+        if self.current_logs:
+            lines = self.current_logs.split('\n')
+            filtered_lines = [line for line in lines if search_text in line.lower()]
+            result_text = '\n'.join(filtered_lines) if filtered_lines else "🔍 No se encontraron coincidencias"
+            self.log_display.setPlainText(result_text)
     
     def select_log_file(self):
         file_path, _ = QFileDialog.getOpenFileName(
@@ -840,13 +918,7 @@ class LogsICOViewer(QMainWindow):
     def clear_logs(self):
         self.log_display.clear()
         self.current_logs = ""
-    
-    def filter_logs(self):
-        search_text = self.search_box.text()
-        if not search_text:
-            if self.current_logs:
-                self.log_display.setPlainText(self.current_logs)
-            return
+        self.search_box.clear()
     
     def show_about(self):
         dialog = AboutDialog(self.texts[self.language]["about_title"], 

@@ -1,9 +1,9 @@
 @echo off
 chcp 65001 >nul
-title LogsICO - Visor de Logs Profesional v2.0
+title LogsICO - Visor de Logs Profesional v2.1
 echo.
 echo ========================================
-echo        LOGSICO - VISOR DE LOGS v2.0
+echo        LOGSICO - VISOR DE LOGS v2.1
 echo ========================================
 echo.
 
@@ -34,7 +34,7 @@ if not exist "LogsICO_Logo.png" (
     python crear_logo.py
 )
 
-echo Iniciando LogsICO v2.0...
+echo Iniciando LogsICO v2.1...
 echo.
 python LogsICO.py
 

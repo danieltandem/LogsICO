@@ -9,7 +9,7 @@ NC='\033[0m' # No Color
 
 echo -e "${BLUE}"
 echo "========================================"
-echo "        LOGSICO - VISOR DE LOGS v2.0"
+echo "        LOGSICO - VISOR DE LOGS v2.1"
 echo "========================================"
 echo -e "${NC}"
 echo ""
@@ -56,11 +56,13 @@ if [[ "$OSTYPE" == "linux-gnu"* ]]; then
     echo -e "${YELLOW}🐧 Sistema Linux detectado${NC}"
     # Verificar si tenemos permisos para logs del sistema
     if [ ! -r "/var/log/syslog" ] && [ "$EUID" -ne 0 ]; then
-        echo -e "${YELLOW}ℹ️ Para logs completos del sistema, ejecuta con sudo${NC}"
+        echo -e "${YELLOW}ℹ️ Para logs completos del sistema, ejecuta con sudo:${NC}"
+        echo -e "${BLUE}  sudo ./Iniciar_LogViewer.sh${NC}"
+        echo ""
     fi
 fi
 
-echo -e "${GREEN}Iniciando LogsICO v2.0...${NC}"
+echo -e "${GREEN}Iniciando LogsICO v2.1...${NC}"
 echo ""
 
 # Ejecutar la aplicación
